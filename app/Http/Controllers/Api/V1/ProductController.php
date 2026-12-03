@@ -2,65 +2,97 @@
 
 namespace App\Http\Controllers\Api\V1;
 
-use App\Models\Product;
-use Illuminate\Http\Request;
+use App\Actions\V1\Supermarket\GetProductsAction;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Api\Supermarket\ListProductsRequest;
+use App\Http\Resources\V1\Supermarket\ProductResource;
+use App\Actions\V1\Supermarket\CreateProductAction;
+use App\Http\Requests\Api\Supermarket\StoreProductRequest;
+use App\Actions\V1\Supermarket\UpdateProductAction;
+use App\Http\Requests\Api\Supermarket\UpdateProductRequest;
+use App\Models\Product;
 
+
+/**
+ * Manages supermarket products browsing and inventory operations.
+ *
+ * @see \App\Models\Product
+ */
 class ProductController extends Controller
 {
     /**
-     * Display a listing of the resource.
+     * @param  GetProductsAction  $getProductsAction
+     * @param  CreateProductAction  $createProductAction
+     * @param  UpdateProductAction  $updateProductAction
      */
-    public function index()
-    {
-        //
-    }
+    public function __construct(
+        private readonly GetProductsAction $getProductsAction,
+        private readonly CreateProductAction $createProductAction,
+        private readonly UpdateProductAction $updateProductAction
+    ) {}
 
     /**
-     * Show the form for creating a new resource.
+     * Display a paginated list of available supermarket products.
+     *
+     * @param  ListProductsRequest  $request
      */
-    public function create()
+    public function index(ListProductsRequest $request)
     {
-        //
+        $products = $this->getProductsAction->execute($request->validated());
+
+        return $this->successResponse(
+            data: [
+                'products' => ProductResource::collection($products),
+            ],
+            message: 'Products retrieved successfully',
+            code: 200,
+            meta: [
+                'total' => $products->total(),
+                'per_page' => $products->perPage(),
+                'current_page' => $products->currentPage(),
+                'last_page' => $products->lastPage(),
+            ]
+        );
     }
 
-    /**
-     * Store a newly created resource in storage.
-     */
-    public function store(Request $request)
-    {
-        //
-    }
 
     /**
-     * Display the specified resource.
+     * Store a newly created product in the supermarket.
+     *
+     * @param  StoreProductRequest  $request
      */
-    public function show(Product $product)
+    public function store(StoreProductRequest $request)
     {
-        //
+        $product = $this->createProductAction->execute($request->validated());
+
+        return $this->successResponse(
+            data: [
+                'product' => new ProductResource($product),
+            ],
+            message: 'Product created successfully',
+            code: 201,
+            meta: []
+        );
     }
 
-    /**
-     * Show the form for editing the specified resource.
-     */
-    public function edit(Product $product)
-    {
-        //
-    }
 
     /**
-     * Update the specified resource in storage.
+     * Update an existing product's details, price, or stock quantity.
+     *
+     * @param  UpdateProductRequest  $request
+     * @param  Product  $product
      */
-    public function update(Request $request, Product $product)
+    public function update(UpdateProductRequest $request, Product $product)
     {
-        //
-    }
+        $updatedProduct = $this->updateProductAction->execute($product, $request->validated());
 
-    /**
-     * Remove the specified resource from storage.
-     */
-    public function destroy(Product $product)
-    {
-        //
+        return $this->successResponse(
+            data: [
+                'product' => new ProductResource($updatedProduct),
+            ],
+            message: 'Product updated successfully',
+            code: 200,
+            meta: []
+        );
     }
 }
